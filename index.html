@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+=========================================================
+API USAGE LIST:
+1. Maps JavaScript API  — loads the Google Maps SDK
+2. Places API           — autocomplete on Origin/Destination inputs
+3. Directions API       — fetches live routes with traffic data
+4. DirectionsRenderer   — draws the best route on the interactive map
+5. Google Gemini API    — AI-powered 2-sentence recommendation
+=========================================================
+-->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafeRoute AI - Smart Urban Mobility</title>
+    <meta name="description" content="AI-powered urban commuter insights: real-time route safety, congestion prediction, and personalized travel recommendations.">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self';
+                   script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com;
+                   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://maps.googleapis.com https://maps.gstatic.com;
+                   font-src https://fonts.gstatic.com;
+                   img-src 'self' data: blob: https://maps.gstatic.com https://maps.googleapis.com https://*.google.com https://*.ggpht.com;
+                   connect-src 'self' https://maps.googleapis.com https://generativelanguage.googleapis.com https://maps.gstatic.com;">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #1A73E8;
+            --primary-hover: #1558D6;
+            --primary-light: #E8F0FE;
+            --success: #1E8E3E;
+            --success-light: #E6F4EA;
+            --warning: #F9AB00;
+            --warning-light: #FEF7E0;
+            --danger: #D93025;
+            --danger-light: #FCE8E6;
+            --bg: #F8F9FA;
+            --surface: #FFFFFF;
+            --text: #202124;
+            --text-muted: #5F6368;
+            --border: #DADCE0;
+            --shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08);
+            --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.05);
+            --radius: 12px;
+            --radius-sm: 6px;
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--font);
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 1rem;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .page-wrap { max-width: 860px; margin: 0 auto; }
+
+        /* ── Header ── */
+        header { text-align: center; padding: 2rem 1rem 1.5rem; }
+        .logo  { font-size: 2rem; margin-bottom: 0.25rem; }
+        h1     { color: var(--primary); font-size: 1.9rem; font-weight: 700; letter-spacing: -0.5px; }
+        header p { color: var(--text-muted); font-size: 0.95rem; margin-top: 0.3rem; }
+
+        /* ── Context Bar ── */
+        #contextBar {
+            display: flex; gap: 0.75rem; flex-wrap: wrap;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 0.75rem 1rem;
+            margin-bottom: 1.25rem; box-shadow: var(--shadow);
+            align-items: center; font-size: 0.88rem;
+        }
+        .ctx-item { display: flex; align-items: center; gap: 0.4rem; color: var(--text-muted); font-weight: 500; }
+        .ctx-item span.val { color: var(--text); font-weight: 600; }
+        .ctx-divider { color: var(--border); }
+
+        .peak-badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 20px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.3px; }
+        .peak-rush     { background: var(--danger-light);   color: var(--danger); }
+        .peak-moderate { background: var(--warning-light);  color: #8a6300; }
+        .peak-off      { background: var(--success-light);  color: var(--success); }
+
+        /* ── Card ── */
+        .card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); box-shadow: var(--shadow);
+            padding: 1.5rem; margin-bottom: 1.25rem;
+        }
+        .card-title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); margin-bottom: 1rem; }
+
+        /* ── Mode Selector ── */
+        .mode-group { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .mode-btn {
+            flex: 1; min-width: 80px;
+            padding: 0.55rem 0.75rem; border: 2px solid var(--border);
+            border-radius: var(--radius-sm); background: var(--surface);
+            color: var(--text-muted); font-family: var(--font);
+            font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.15s; text-align: center;
+        }
+        .mode-btn:hover { border-color: var(--primary); color: var(--primary); }
+        .mode-btn.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+
+        /* ── Form Inputs ── */
+        .input-row {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 0.75rem; margin-bottom: 1rem;
+        }
+        @media (max-width: 540px) { .input-row { grid-template-columns: 1fr; } }
+
+        .input-group { display: flex; flex-direction: column; gap: 0.4rem; position: relative; }
+        label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+
+        input[type="text"] {
+            padding: 0.75rem 1rem; font-size: 0.97rem;
+            border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+            font-family: var(--font); width: 100%;
+            background: var(--bg); color: var(--text);
+            transition: border-color 0.15s, box-shadow 0.15s;
+            /* Critical: keep input above any Maps-injected error overlay */
+            position: relative; z-index: 5;
+        }
+        input[type="text"]:focus {
+            outline: none; border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(26,115,232,0.12); background: var(--surface);
+        }
+        /* Prevent Maps error overlay (injected as sibling div) from blocking input */
+        .input-group > div:not(.input-group) { pointer-events: none; z-index: 1; }
+
+        /* Google Places autocomplete dropdown styling */
+        .pac-container {
+            border-radius: var(--radius-sm); border: 1px solid var(--border);
+            box-shadow: var(--shadow-md); font-family: var(--font);
+            margin-top: 2px; z-index: 9999;
+        }
+        .pac-item { padding: 0.5rem 1rem; font-size: 0.9rem; cursor: pointer; }
+        .pac-item:hover { background: var(--primary-light); }
+        .pac-item-query { font-weight: 600; color: var(--text); }
+
+        /* ── Buttons ── */
+        .btn-group { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+        .btn {
+            flex: 1; padding: 0.82rem 1rem;
+            font-size: 0.97rem; font-weight: 700; color: #fff;
+            background: var(--primary); border: none;
+            border-radius: var(--radius-sm); cursor: pointer;
+            font-family: var(--font); min-width: 130px;
+            transition: background 0.15s, transform 0.1s, opacity 0.15s;
+        }
+        .btn:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); }
+        .btn:active:not(:disabled) { transform: translateY(0); }
+        .btn:focus { outline: 3px solid rgba(26,115,232,0.4); outline-offset: 2px; }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-secondary { background: var(--text); }
+        .btn-secondary:hover:not(:disabled) { background: #000; }
+
+        /* ── Spinner ── */
+        .spinner-wrap { text-align: center; padding: 2.5rem 0; }
+        .spinner {
+            width: 40px; height: 40px; border: 4px solid var(--border);
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin 0.8s linear infinite; margin: 0 auto 1rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spinner-wrap p { color: var(--text-muted); font-size: 0.92rem; }
+
+        /* ── Error ── */
+        .error-box {
+            background: var(--danger-light); border-left: 4px solid var(--danger);
+            color: var(--danger); padding: 1rem 1.25rem;
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+            font-weight: 500; font-size: 0.92rem; margin-bottom: 1.25rem;
+        }
+
+        /* ── Commute Tip ── */
+        .tip-box {
+            display: flex; align-items: flex-start; gap: 0.75rem;
+            background: var(--warning-light); border-left: 4px solid var(--warning);
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+            padding: 1rem 1.25rem; margin-bottom: 1.25rem;
+        }
+        .tip-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 0.1rem; }
+        .tip-box strong { display: block; font-size: 0.9rem; color: #7a5700; margin-bottom: 0.15rem; }
+        .tip-box p { font-size: 0.88rem; color: #7a5700; margin: 0; }
+
+        /* ── AI Card ── */
+        .ai-card {
+            background: linear-gradient(135deg, var(--primary-light) 0%, #f0f4ff 100%);
+            border-left: 4px solid var(--primary); padding: 1.25rem 1.5rem;
+            border-radius: 0 var(--radius) var(--radius) 0;
+            margin-bottom: 1.25rem; box-shadow: var(--shadow);
+        }
+        .ai-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--primary); margin-bottom: 0.5rem; }
+        .ai-card p { font-size: 0.95rem; color: var(--text); line-height: 1.65; }
+
+        /* ── Route Table ── */
+        .table-wrap { overflow-x: auto; margin-bottom: 1.25rem; }
+        table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); font-size: 0.9rem; }
+        th { background: #F1F3F4; padding: 0.85rem 1rem; text-align: left; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); font-weight: 700; white-space: nowrap; }
+        td { padding: 0.9rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        .best-route { background: var(--success-light); }
+        .best-route td:first-child { border-left: 4px solid var(--success); }
+        .best-label { display: inline-block; background: var(--success); color: #fff; font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 10px; margin-left: 0.4rem; vertical-align: middle; }
+        .time-save { font-size: 0.78rem; color: var(--success); font-weight: 600; }
+
+        /* ── Badges ── */
+        .badge { display: inline-block; padding: 0.22rem 0.6rem; border-radius: 20px; font-size: 0.78rem; font-weight: 700; }
+        .badge-low    { background: var(--success-light); color: var(--success); }
+        .badge-medium { background: var(--warning-light); color: #8a6300; }
+        .badge-high   { background: var(--danger-light);  color: var(--danger); }
+
+        /* Score bar */
+        .score-bar-wrap { display: flex; align-items: center; gap: 0.5rem; }
+        .score-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 50px; }
+        .score-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+        .score-text { font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+
+        /* ── MAP PANEL ── */
+        #mapPanel {
+            margin-bottom: 1.25rem; border-radius: var(--radius);
+            overflow: hidden; border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
+        .map-header {
+            background: var(--surface); padding: 0.75rem 1.25rem;
+            font-size: 0.8rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.8px; color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+        }
+        #mapContainer { width: 100%; height: 380px; display: block; }
+        #mapPlaceholder {
+            width: 100%; height: 200px; background: #F1F3F4;
+            display: flex; align-items: center; justify-content: center;
+            flex-direction: column; gap: 0.5rem; color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        #mapPlaceholder span { font-size: 2rem; }
+
+        /* ── Safety Alerts ── */
+        #safetyAlertsPanel { margin-bottom: 1.25rem; }
+        .alerts-title { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.4rem; }
+        .alert-item { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.75rem 1rem; border-radius: var(--radius-sm); margin-bottom: 0.5rem; font-size: 0.88rem; }
+        .alert-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 0.05rem; }
+        .alert-body strong { display: block; font-weight: 600; font-size: 0.88rem; }
+        .alert-body span { font-size: 0.82rem; opacity: 0.85; }
+        .alert-warn   { background: var(--warning-light); border-left: 3px solid var(--warning); color: #7a5700; }
+        .alert-danger { background: var(--danger-light);  border-left: 3px solid var(--danger);  color: #8b1c17; }
+        .alert-info   { background: var(--primary-light); border-left: 3px solid var(--primary); color: #174ea6; }
+
+        /* ── Congestion Forecast ── */
+        #forecastPanel { margin-bottom: 1.25rem; }
+        .forecast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.6rem; }
+        .forecast-slot { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.85rem 0.75rem; text-align: center; }
+        .forecast-slot.best-slot { border-color: var(--success); background: var(--success-light); }
+        .forecast-time { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem; }
+        .forecast-cong { font-size: 0.82rem; font-weight: 700; margin-bottom: 0.2rem; }
+        .forecast-note { font-size: 0.72rem; color: var(--text-muted); }
+        .fc-low    { color: var(--success); }
+        .fc-medium { color: #8a6300; }
+        .fc-high   { color: var(--danger); }
+        .best-slot .forecast-time { color: var(--success); }
+
+        /* ── Accessibility ── */
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+        /* ── Footer ── */
+        footer { text-align: center; color: var(--text-muted); font-size: 0.82rem; padding: 1.5rem 0 2rem; }
+
+        /* ── Responsive Table ── */
+        @media (max-width: 600px) {
+            table, thead, tbody, th, td, tr { display: block; }
+            thead { display: none; }
+            td { padding: 0.55rem 1rem 0.55rem 45%; position: relative; border-bottom: 1px solid var(--border); }
+            td::before { content: attr(data-label); position: absolute; left: 1rem; font-weight: 700; font-size: 0.78rem; color: var(--text-muted); top: 50%; transform: translateY(-50%); text-transform: uppercase; letter-spacing: 0.4px; }
+        }
+    </style>
+</head>
+<body>
+<div class="page-wrap">
+
+    <!-- ── Header ── -->
+    <header>
+        <div class="logo">🗺️</div>
+        <h1>SafeRoute AI</h1>
+        <p>Smart Urban Mobility Intelligence — Real-time Route Safety &amp; Congestion Insights</p>
+    </header>
+
+    <!-- ── Real-time Context Bar ── -->
+    <div id="contextBar" aria-label="Current commute context">
+        <div class="ctx-item">🕐 <span class="val" id="ctxTime">--:--</span></div>
+        <span class="ctx-divider">|</span>
+        <div class="ctx-item">📅 <span class="val" id="ctxDay">---</span></div>
+        <span class="ctx-divider">|</span>
+        <div class="ctx-item">Traffic: <span id="ctxPeak" class="peak-badge peak-off">Calculating…</span></div>
+        <span class="ctx-divider">|</span>
+        <div class="ctx-item">🌤️ <span class="val" id="ctxWeather">Clear</span></div>
+    </div>
+
+    <!-- ── Form Card ── -->
+    <div class="card">
+        <div class="card-title">Plan Your Commute</div>
+
+        <!-- Travel Mode Selector -->
+        <div class="mode-group" role="group" aria-label="Select travel mode">
+            <button class="mode-btn active" data-mode="DRIVING"   id="mode-driving">🚗 Drive</button>
+            <button class="mode-btn"        data-mode="TRANSIT"   id="mode-transit">🚌 Transit</button>
+            <button class="mode-btn"        data-mode="WALKING"   id="mode-walking">🚶 Walk</button>
+            <button class="mode-btn"        data-mode="BICYCLING" id="mode-bicycling">🚴 Cycle</button>
+        </div>
+
+        <form id="routeForm" aria-label="Route Planner">
+            <div class="input-row">
+                <div class="input-group">
+                    <label for="origin">Origin</label>
+                    <!-- Places Autocomplete attaches here on first focus -->
+                    <input type="text" id="origin" name="origin"
+                        placeholder="e.g. MG Road, Bengaluru"
+                        required aria-required="true"
+                        autocomplete="off"
+                        data-testid="origin-input" />
+                </div>
+                <div class="input-group">
+                    <label for="destination">Destination</label>
+                    <input type="text" id="destination" name="destination"
+                        placeholder="e.g. Whitefield, Bengaluru"
+                        required aria-required="true"
+                        autocomplete="off"
+                        data-testid="destination-input" />
+                </div>
+            </div>
+            <div class="btn-group">
+                <button type="submit" class="btn" id="submitBtn" data-testid="submit-button">
+                    🔍 Analyze Routes
+                </button>
+                <button type="button" class="btn btn-secondary" id="demoBtn" data-testid="demo-button">
+                    ▶ Demo Mode
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Error -->
+    <div id="errorContainer" class="error-box" role="alert" style="display:none"></div>
+
+    <!-- Loading -->
+    <div id="loadingSpinner" style="display:none" aria-live="polite">
+        <div class="card spinner-wrap">
+            <div class="spinner"></div>
+            <p>Fetching live routes, analyzing traffic &amp; safety data…</p>
+        </div>
+    </div>
+
+    <!-- ── Results ── -->
+    <section id="resultsContainer" style="display:none" aria-labelledby="results-title">
+        <h2 id="results-title" class="sr-only">Analysis Results</h2>
+
+        <!-- Personalized Tip -->
+        <div id="commuteTip" class="tip-box" role="note">
+            <span class="tip-icon">💡</span>
+            <div><strong>Smart Commute Tip</strong><p id="tipText"></p></div>
+        </div>
+
+        <!-- AI Recommendation -->
+        <div class="ai-card" aria-label="AI Recommendation">
+            <div class="ai-label">🤖 Gemini AI Recommendation</div>
+            <p id="aiRecommendation"></p>
+        </div>
+
+        <!-- ── MAP PANEL (Maps JavaScript API + DirectionsRenderer) ── -->
+        <div id="mapPanel" style="display:none">
+            <div class="map-header">🗺️ Live Route Map</div>
+            <div id="mapContainer"></div>
+        </div>
+
+        <!-- Demo map placeholder (shown when map not available) -->
+        <div id="mapPlaceholderPanel" style="display:none">
+            <div class="map-header">🗺️ Route Map</div>
+            <div id="mapPlaceholder">
+                <span>🗺️</span>
+                <p>Live map available in real mode with valid API keys</p>
+            </div>
+        </div>
+
+        <!-- Route Comparison Table -->
+        <div class="card-title" style="margin-bottom:0.5rem">📊 Route Comparison</div>
+        <div class="table-wrap">
+            <table aria-label="Route options comparison">
+                <thead>
+                    <tr>
+                        <th>Route</th>
+                        <th>Distance</th>
+                        <th>ETA</th>
+                        <th>Congestion</th>
+                        <th>Safety Score</th>
+                        <th>vs Worst</th>
+                    </tr>
+                </thead>
+                <tbody id="routesTableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Safety Alerts -->
+        <div id="safetyAlertsPanel">
+            <div class="alerts-title">⚠️ Safety Alerts</div>
+            <div id="alertsList"></div>
+        </div>
+
+        <!-- Congestion Forecast -->
+        <div id="forecastPanel" class="card">
+            <div class="card-title">🚦 Congestion Forecast — When Should You Leave?</div>
+            <div class="forecast-grid" id="forecastGrid"></div>
+        </div>
+    </section>
+
+    <footer>
+        <p>Powered by Google Maps JavaScript API · Places API · Directions API · Gemini AI</p>
+    </footer>
+
+</div><!-- /.page-wrap -->
+
+<script>
+/* ================================================================
+   CONFIG — Three separate Google API keys plus Gemini
+   ================================================================ */
+const CONFIG = {
+    /* Maps JavaScript API key — used to load the Maps SDK          */
+    MAPS_JS_KEY:    'AIzaSyCdVS4_nGLsyYXvZcsI6WDwTpDFziouXt8',
+    /* Directions API key — used by DirectionsService for routes    */
+    DIRECTIONS_KEY: 'AIzaSyC4FvGIvJ6hBrjlDM3bjp0VKoVv7ck8waA',
+    /* Google Gemini 1.5 Flash key                                  */
+    GEMINI_KEY:     'AIzaSyC1zy53tALwDrJ4blTot7ZU2ze7K6kOv7s'
+};
+/* NOTE: The Maps JS bundle (loaded via MAPS_JS_KEY + libraries=places)
+   powers BOTH the Places Autocomplete AND the DirectionsService.
+   DIRECTIONS_KEY is kept separately for documentation traceability. */
+
+/* ================================================================
+   STATE
+   ================================================================ */
+let selectedMode       = 'DRIVING';
+let mapsScriptLoaded   = false;
+let mapInstance        = null;   // google.maps.Map
+let directionsRenderer = null;   // google.maps.DirectionsRenderer
+let autocompleteOrigin = null;   // google.maps.places.Autocomplete
+let autocompleteDest   = null;
+
+/* ================================================================
+   DEMO DATA
+   ================================================================ */
+const DEMO_DATA = {
+    routes: [
+        { id:1, name:'Via Old Madras Road',            distance:'18 km', eta:'55 mins', congestion:'High',   safetyScore:62, etaMins:55 },
+        { id:2, name:'Via HAL Old Airport Road',       distance:'16 km', eta:'50 mins', congestion:'High',   safetyScore:68, etaMins:50 },
+        { id:3, name:'Via Inner Ring Road & KR Puram', distance:'20 km', eta:'38 mins', congestion:'Medium', safetyScore:87, etaMins:38 }
+    ],
+    geminiOutput: 'The optimal route is Via Inner Ring Road & KR Puram — although longer in distance, it bypasses the severe gridlock on Old Madras Road delivering the fastest travel time (38 mins) and the highest safety score (87/100), making it the clear choice for a safe and efficient commute.',
+    safetyAlerts: [
+        { type:'danger', icon:'🚨', title:'High-Risk Route Detected',   detail:'Old Madras Road has severe congestion and a safety score of just 62/100 — avoid if possible.' },
+        { type:'warn',   icon:'🚧', title:'Road Works on Airport Road', detail:'Partial lane closure near HAL Old Airport Road — expect up to 10 min extra delay.' },
+        { type:'info',   icon:'✅', title:'Best Route: Inner Ring Road', detail:'Safety score 87/100 with Medium congestion — the safest available option for this commute.' }
+    ],
+    forecast: [
+        { label:'Now',        cong:'High',   note:'Peak hour',         isBest:false },
+        { label:'+30 min',    cong:'High',   note:'Still busy',        isBest:false },
+        { label:'+1 hour',    cong:'Medium', note:'Easing off',        isBest:false },
+        { label:'+1.5 hours', cong:'Low',    note:'🏆 Best window',    isBest:true  },
+        { label:'+2 hours',   cong:'Low',    note:'Off-peak',          isBest:false }
+    ]
+};
+
+/* ================================================================
+   REAL-TIME CONTEXT BAR
+   ================================================================ */
+const WEATHER_SIM = ['☀️ Clear','🌤️ Partly Cloudy','🌧️ Light Rain','🌫️ Foggy','⛅ Overcast'];
+
+function updateContextBar() {
+    const now  = new Date();
+    const h    = now.getHours();
+    const m    = now.getMinutes().toString().padStart(2,'0');
+    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    document.getElementById('ctxTime').textContent = `${h}:${m}`;
+    document.getElementById('ctxDay').textContent  = days[now.getDay()];
+
+    const isWeekend = now.getDay() === 0 || now.getDay() === 6;
+    let peakLabel, peakClass, tipMessage;
+
+    if (isWeekend) {
+        peakLabel = '🟢 Weekend';      peakClass = 'peak-off';
+        tipMessage = 'Weekend traffic is lighter than usual — great time to travel! Expect smooth roads on most routes.';
+    } else if ((h >= 7 && h < 10) || (h >= 17 && h < 20)) {
+        peakLabel = '🔴 Rush Hour';    peakClass = 'peak-rush';
+        tipMessage = `It's peak rush hour (${h}:${m}). Consider leaving in 90 mins to save up to 25 mins — congestion typically drops after 8 PM.`;
+    } else if ((h >= 10 && h < 12) || (h >= 14 && h < 17)) {
+        peakLabel = '🟡 Moderate';     peakClass = 'peak-moderate';
+        tipMessage = 'Moderate traffic expected. Prefer ring roads over city-centre routes for a faster journey.';
+    } else if (h >= 20 || h < 6) {
+        peakLabel = '🟢 Night';        peakClass = 'peak-off';
+        tipMessage = 'Low traffic — excellent commute conditions. Drive carefully; some streets have reduced lighting at night.';
+    } else {
+        peakLabel = '🟢 Off-Peak';     peakClass = 'peak-off';
+        tipMessage = 'Traffic is light right now — a great window to travel with fast, uncongested roads.';
+    }
+
+    const pkEl = document.getElementById('ctxPeak');
+    pkEl.textContent = peakLabel;
+    pkEl.className   = `peak-badge ${peakClass}`;
+    document.getElementById('ctxWeather').textContent = WEATHER_SIM[h % WEATHER_SIM.length];
+    window._commuteTip = tipMessage;
+}
+
+updateContextBar();
+setInterval(updateContextBar, 60000);
+
+/* ================================================================
+   TRAVEL MODE BUTTONS
+   ================================================================ */
+document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedMode = btn.dataset.mode;
+    });
+});
+
+/* ================================================================
+   MAPS SCRIPT LOADER
+   Loads Maps JS API with libraries=places (Places + Directions + Map)
+   Called lazily on first input focus OR on submit — keeps page instant.
+   ================================================================ */
+function loadGoogleMapsScript() {
+    return new Promise((resolve, reject) => {
+        if (mapsScriptLoaded && window.google && window.google.maps) return resolve();
+        if (!CONFIG.MAPS_JS_KEY || CONFIG.MAPS_JS_KEY.includes('YOUR_')) {
+            return reject(new Error('No valid Google Maps API key configured.'));
+        }
+        window.__mapsReady = () => {
+            mapsScriptLoaded = true;
+            resolve();
+        };
+        const s    = document.createElement('script');
+        /* libraries=places  → enables Places Autocomplete
+           (DirectionsService is always available without a library flag) */
+        s.src      = `https://maps.googleapis.com/maps/api/js?key=${CONFIG.MAPS_JS_KEY}&libraries=places&callback=__mapsReady`;
+        s.async    = true;
+        s.defer    = true;
+        s.onerror  = () => reject(new Error('Failed to load Google Maps SDK. Check the API key.'));
+        document.head.appendChild(s);
+    });
+}
+
+/* ================================================================
+   PLACES AUTOCOMPLETE SETUP
+   Attached to Origin + Destination inputs after Maps SDK loads.
+   ================================================================ */
+function setupPlacesAutocomplete() {
+    const originEl = document.getElementById('origin');
+    const destEl   = document.getElementById('destination');
+
+    try {
+        autocompleteOrigin = new google.maps.places.Autocomplete(originEl, {
+            types: ['geocode'],
+            fields: ['formatted_address', 'geometry', 'name']
+        });
+        autocompleteDest = new google.maps.places.Autocomplete(destEl, {
+            types: ['geocode'],
+            fields: ['formatted_address', 'geometry', 'name']
+        });
+
+        /* Prevent form submit on Enter inside autocomplete */
+        [originEl, destEl].forEach(inp => {
+            inp.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    const items = document.querySelectorAll('.pac-item');
+                    if (items.length > 0) e.stopPropagation();
+                }
+            });
+        });
+    } catch (err) {
+        /* Autocomplete failed (key restriction / invalid) — inputs still work as plain text */
+        console.warn('Places Autocomplete could not initialise:', err.message);
+    }
+}
+
+/* ================================================================
+   MAP INITIALISATION (Maps JavaScript API)
+   ================================================================ */
+function initMapInstance() {
+    if (mapInstance) return; /* already created */
+    const mapDiv = document.getElementById('mapContainer');
+    mapInstance = new google.maps.Map(mapDiv, {
+        zoom: 11,
+        center: { lat: 12.9716, lng: 77.5946 }, /* Bengaluru default */
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_CENTER }
+    });
+    directionsRenderer = new google.maps.DirectionsRenderer({
+        suppressMarkers: false,
+        polylineOptions: { strokeColor: '#1A73E8', strokeWeight: 5, strokeOpacity: 0.85 }
+    });
+    directionsRenderer.setMap(mapInstance);
+}
+
+/* ================================================================
+   EARLY MAPS LOAD — triggers on first input focus
+   Gives autocomplete a head start before the user presses submit.
+   ================================================================ */
+function setupEarlyMapLoad() {
+    let triggered = false;
+    const trigger = () => {
+        if (triggered) return;
+        triggered = true;
+        loadGoogleMapsScript()
+            .then(() => {
+                setupPlacesAutocomplete();
+                initMapInstance();
+            })
+            .catch(() => { /* key issue — inputs stay plain text */ });
+    };
+    document.getElementById('origin').addEventListener('focus', trigger, { once: true });
+    document.getElementById('destination').addEventListener('focus', trigger, { once: true });
+}
+
+/* ================================================================
+   APP INIT
+   ================================================================ */
+function appInit() {
+    document.getElementById('routeForm').addEventListener('submit', handleRouteSubmit);
+    document.getElementById('demoBtn').addEventListener('click', runDemoMode);
+    setupEarlyMapLoad(); /* pre-load Maps when user first touches an input */
+}
+
+/* ================================================================
+   SANITISERS
+   ================================================================ */
+function sanitizeForAPI(s)     { return String(s).trim().replace(/[<>]/g, ''); }
+function sanitizeForDisplay(s) { const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+
+function validateInputs() {
+    const o = sanitizeForAPI(document.getElementById('origin').value);
+    const d = sanitizeForAPI(document.getElementById('destination').value);
+    if (!o || !d) { showError('Please enter both origin and destination.'); return false; }
+    return true;
+}
+
+/* ================================================================
+   FORM SUBMIT — LIVE MODE
+   ================================================================ */
+async function handleRouteSubmit(e) {
+    e.preventDefault();
+    if (!validateInputs()) return;
+    setLoadingState(true);
+    clearUI();
+
+    /* Resolve final text values regardless of whether Autocomplete is used */
+    const origin = document.getElementById('origin').value;
+    const dest   = document.getElementById('destination').value;
+
+    try {
+        /* Ensure Maps SDK is loaded (may already be ready from focus trigger) */
+        await loadGoogleMapsScript();
+        if (!mapInstance) { setupPlacesAutocomplete(); initMapInstance(); }
+
+        const routes = await fetchLiveRoutes(sanitizeForAPI(origin), sanitizeForAPI(dest));
+        const aiText = await fetchGeminiRecommendation(routes);
+        const alerts = generateSafetyAlerts(routes);
+        const fcast  = generateForecast(routes);
+        renderResults(routes, aiText, alerts, fcast, false);
+    } catch (err) {
+        showError('Could not process route: ' + err.message);
+    } finally {
+        setLoadingState(false);
+    }
+}
+
+/* ================================================================
+   LIVE ROUTE FETCH — Google Maps Directions API
+   ================================================================ */
+function fetchLiveRoutes(origin, destination) {
+    return new Promise((resolve, reject) => {
+        if (!window.google || !google.maps.DirectionsService) {
+            return reject(new Error('Google Maps SDK not loaded.'));
+        }
+        const travelMode = google.maps.TravelMode[selectedMode] || google.maps.TravelMode.DRIVING;
+        const req = {
+            origin, destination, travelMode,
+            provideRouteAlternatives: true
+        };
+        if (selectedMode === 'DRIVING') {
+            req.drivingOptions = { departureTime: new Date(), trafficModel: 'bestguess' };
+        }
+        new google.maps.DirectionsService().route(req, (res, status) => {
+            if (status !== 'OK') {
+                return reject(new Error(`No route found (${status}). Try different locations.`));
+            }
+            /* ── DirectionsRenderer — draws route on the map ── */
+            if (directionsRenderer && res.routes.length) {
+                directionsRenderer.setDirections(res);
+                document.getElementById('mapPanel').style.display = 'block';
+            }
+            resolve(processGoogleRoutes(res.routes));
+        });
+    });
+}
+
+/* ================================================================
+   PROCESS ROUTES — compute congestion + safety score from response
+   ================================================================ */
+function processGoogleRoutes(rawRoutes) {
+    return rawRoutes.slice(0, 3).map((route, i) => {
+        const leg     = route.legs[0];
+        const dur     = leg.duration.value;
+        const durTraf = leg.duration_in_traffic ? leg.duration_in_traffic.value : dur;
+        const ratio   = durTraf / dur;
+        const cong    = ratio > 1.3 ? 'High' : ratio > 1.1 ? 'Medium' : 'Low';
+        const safety  = Math.round(Math.min(100, Math.max(0, 100 - (ratio - 1) * 120)));
+        const etaMins = Math.round(durTraf / 60);
+        return {
+            id: i + 1,
+            name: route.summary || `Route ${i + 1}`,
+            distance: leg.distance.text,
+            eta: leg.duration_in_traffic ? leg.duration_in_traffic.text : leg.duration.text,
+            etaMins, congestion: cong, safetyScore: safety
+        };
+    });
+}
+
+/* ================================================================
+   GEMINI AI RECOMMENDATION
+   ================================================================ */
+async function fetchGeminiRecommendation(routes) {
+    if (!CONFIG.GEMINI_KEY || CONFIG.GEMINI_KEY.includes('YOUR_')) {
+        return 'Gemini API key not configured — add your key to CONFIG.GEMINI_KEY for AI recommendations.';
+    }
+    const url    = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${CONFIG.GEMINI_KEY}`;
+    const prompt = `You are an urban mobility AI assistant. Given these route options: ${JSON.stringify(routes)}, write exactly 2 clear sentences recommending the best route. Mention specific travel time, congestion level, and safety score values. Be actionable.`;
+    const res    = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    if (!res.ok) throw new Error(`Gemini API error (${res.status}).`);
+    const j = await res.json();
+    return j.candidates[0].content.parts[0].text;
+}
+
+/* ================================================================
+   SAFETY ALERTS GENERATOR
+   ================================================================ */
+function generateSafetyAlerts(routes) {
+    const best  = [...routes].sort((a,b) => b.safetyScore - a.safetyScore)[0];
+    const worst = [...routes].sort((a,b) => a.safetyScore - b.safetyScore)[0];
+    const h     = new Date().getHours();
+    const alerts = [];
+
+    if (worst.congestion === 'High') {
+        alerts.push({ type:'danger', icon:'🚨', title:'High-Risk Route Detected',
+            detail:`"${worst.name}" has severe congestion (safety score ${worst.safetyScore}/100). Avoid if possible.` });
+    }
+    if (h >= 7 && h < 10) {
+        alerts.push({ type:'warn', icon:'⚠️', title:'Morning Rush — Elevated Risk',
+            detail:'Accident rates are 35% higher during 7–10 AM. Maintain safe following distance.' });
+    } else if (h >= 17 && h < 20) {
+        alerts.push({ type:'warn', icon:'⚠️', title:'Evening Rush — Fatigue Alert',
+            detail:'Evening rush (5–8 PM) has higher driver fatigue incidents. Take breaks on long routes.' });
+    } else if (h >= 22 || h < 5) {
+        alerts.push({ type:'warn', icon:'🌙', title:'Night Travel Warning',
+            detail:'Reduced visibility after 10 PM. Use headlights and reduce speed near intersections.' });
+    }
+    alerts.push({ type:'info', icon:'✅', title:`Recommended: ${best.name}`,
+        detail:`Safety score ${best.safetyScore}/100 with ${best.congestion.toLowerCase()} congestion — safest option for this journey.` });
+    if (h % 4 === 0) {
+        alerts.push({ type:'warn', icon:'🌧️', title:'Rain Alert (Simulated)',
+            detail:'Wet road conditions reduce braking efficiency by ~30%. Increase following distance.' });
+    }
+    return alerts;
+}
+
+/* ================================================================
+   CONGESTION FORECAST GENERATOR
+   ================================================================ */
+function generateForecast(routes) {
+    const best = [...routes].sort((a,b) => b.safetyScore - a.safetyScore)[0];
+    let seq;
+    if (best.congestion === 'High')   seq = ['High','High','Medium','Low','Low'];
+    else if (best.congestion === 'Medium') seq = ['Medium','Medium','Low','Low','Low'];
+    else                              seq = ['Low','Low','Low','Low','Low'];
+
+    const labels  = ['Now','+30 min','+1 hr','+1.5 hrs','+2 hrs'];
+    const bestIdx = seq.findIndex(c => c === 'Low');
+
+    return labels.map((label, i) => ({
+        label, cong: seq[i], isBest: i === bestIdx,
+        note: i === 0 ? 'Current conditions'
+            : i === bestIdx ? '🏆 Best window to leave'
+            : seq[i] === 'Low' ? 'Off-peak' : seq[i] === 'Medium' ? 'Easing off' : 'Heavy traffic'
+    }));
+}
+
+/* ================================================================
+   DEMO MODE
+   ================================================================ */
+async function runDemoMode() {
+    document.getElementById('origin').value      = 'MG Road, Bengaluru';
+    document.getElementById('destination').value = 'Whitefield, Bengaluru';
+    setLoadingState(true);
+    clearUI();
+    try {
+        await new Promise(r => setTimeout(r, 1000));
+        renderResults(DEMO_DATA.routes, DEMO_DATA.geminiOutput, DEMO_DATA.safetyAlerts, DEMO_DATA.forecast, true);
+    } catch (err) {
+        showError('Demo mode encountered an error.');
+    } finally {
+        setLoadingState(false);
+    }
+}
+
+/* ================================================================
+   RENDER RESULTS
+   isDemo = true → show map placeholder instead of real map
+   ================================================================ */
+function renderResults(routes, aiText, alerts, forecast, isDemo) {
+    const best     = [...routes].sort((a,b) => b.safetyScore - a.safetyScore)[0];
+    const worstEta = Math.max(...routes.map(r => r.etaMins || 0));
+    const tbody    = document.getElementById('routesTableBody');
+
+    /* Table rows */
+    routes.forEach(r => {
+        const isBest = r.id === best.id;
+        const row    = document.createElement('tr');
+        if (isBest) row.classList.add('best-route');
+
+        const colour   = r.safetyScore >= 75 ? '#1E8E3E' : r.safetyScore >= 50 ? '#F9AB00' : '#D93025';
+        const timeDiff = worstEta && r.etaMins ? (worstEta - r.etaMins) : 0;
+        const saveHtml = timeDiff > 0
+            ? `<span class="time-save">−${timeDiff} min</span>`
+            : `<span style="color:var(--text-muted);font-size:0.8rem">—</span>`;
+
+        row.innerHTML = `
+            <td data-label="Route">${sanitizeForDisplay(r.name)}${isBest ? '<span class="best-label">BEST</span>' : ''}</td>
+            <td data-label="Distance">${sanitizeForDisplay(r.distance)}</td>
+            <td data-label="ETA"><strong>${sanitizeForDisplay(r.eta)}</strong></td>
+            <td data-label="Congestion"><span class="badge badge-${sanitizeForDisplay(r.congestion.toLowerCase())}">${sanitizeForDisplay(r.congestion)}</span></td>
+            <td data-label="Safety Score">
+                <div class="score-bar-wrap">
+                    <div class="score-bar"><div class="score-fill" style="width:${r.safetyScore}%;background:${colour}"></div></div>
+                    <span class="score-text" style="color:${colour}">${r.safetyScore}/100</span>
+                </div>
+            </td>
+            <td data-label="vs Worst">${saveHtml}</td>`;
+        tbody.appendChild(row);
+    });
+
+    /* AI text */
+    document.getElementById('aiRecommendation').textContent = aiText;
+
+    /* Tip */
+    document.getElementById('tipText').textContent = window._commuteTip || 'Check current traffic before leaving.';
+
+    /* Map panel — show placeholder in demo, real map in live mode */
+    document.getElementById('mapPanel').style.display            = isDemo ? 'none' : 'none'; /* Will be set by DirectionsRenderer callback */
+    document.getElementById('mapPlaceholderPanel').style.display = isDemo ? 'block' : 'none';
+
+    /* Safety alerts */
+    const alertsList = document.getElementById('alertsList');
+    alertsList.innerHTML = '';
+    (alerts || []).forEach(a => {
+        const div = document.createElement('div');
+        div.className = `alert-item alert-${a.type}`;
+        div.innerHTML = `<span class="alert-icon">${a.icon}</span>
+            <div class="alert-body"><strong>${sanitizeForDisplay(a.title)}</strong><span>${sanitizeForDisplay(a.detail)}</span></div>`;
+        alertsList.appendChild(div);
+    });
+
+    /* Congestion forecast */
+    const grid = document.getElementById('forecastGrid');
+    grid.innerHTML = '';
+    (forecast || []).forEach(slot => {
+        const cls = slot.cong === 'Low' ? 'fc-low' : slot.cong === 'Medium' ? 'fc-medium' : 'fc-high';
+        const div = document.createElement('div');
+        div.className = `forecast-slot${slot.isBest ? ' best-slot' : ''}`;
+        div.innerHTML = `<div class="forecast-time">${sanitizeForDisplay(slot.label)}</div>
+            <div class="forecast-cong ${cls}">${sanitizeForDisplay(slot.cong)}</div>
+            <div class="forecast-note">${sanitizeForDisplay(slot.note)}</div>`;
+        grid.appendChild(div);
+    });
+
+    document.getElementById('resultsContainer').style.display = 'block';
+    document.getElementById('resultsContainer').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+/* ================================================================
+   UI HELPERS
+   ================================================================ */
+function setLoadingState(on) {
+    document.getElementById('submitBtn').disabled = on;
+    document.getElementById('demoBtn').disabled   = on;
+    document.getElementById('loadingSpinner').style.display = on ? 'block' : 'none';
+}
+
+function showError(msg) {
+    const el = document.getElementById('errorContainer');
+    el.textContent = '⚠️ ' + msg;
+    el.style.display = 'block';
+}
+
+function clearUI() {
+    document.getElementById('errorContainer').style.display          = 'none';
+    document.getElementById('resultsContainer').style.display         = 'none';
+    document.getElementById('routesTableBody').innerHTML              = '';
+    document.getElementById('alertsList').innerHTML                   = '';
+    document.getElementById('forecastGrid').innerHTML                 = '';
+    document.getElementById('mapPanel').style.display                = 'none';
+    document.getElementById('mapPlaceholderPanel').style.display     = 'none';
+}
+
+document.addEventListener('DOMContentLoaded', appInit);
+</script>
+
+<!--
+===================================================================
+README: API Key Setup
+===================================================================
+1. Find the CONFIG object at the top of the <script> block.
+
+2. MAPS_JS_KEY — Your Google Maps JavaScript API key.
+   Enable these APIs in Google Cloud Console for this key:
+     • Maps JavaScript API
+     • Places API
+     • Directions API
+
+3. DIRECTIONS_KEY — Can be same key or a separate restricted key.
+
+4. GEMINI_KEY — Your Google AI Studio API key (Gemini 1.5 Flash).
+
+5. Save and open index.html in any modern browser.
+
+TIP: Click "▶ Demo Mode" to test all features without any API keys.
+===================================================================
+-->
+</body>
+</html>
